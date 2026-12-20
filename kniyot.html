@@ -258,7 +258,8 @@
 <script>
 "use strict";
 /* Catalog from real order history: Shufersal 22 orders (freq = orders containing
-   the item) + Victory orders (freq 1-2). [name, freq, category] */
+   the item) + Victory orders (freq 1-2). Household basics at the end were added
+   on request: bought too rarely to clear the frequency cutoff. [name, freq, category] */
 var CATALOG = [
   ["עגבניה",15,"veg"],["בננה",15,"veg"],["מלפפון",15,"veg"],
   ["חסה לבבות קיסר",14,"veg"],["בצל יבש",14,"veg"],["טופו טבעי",14,"fridge"],
@@ -283,7 +284,11 @@ var CATALOG = [
   ["רוטב בזיליקום ברילה",1,"pantry"],["עדשים ירוקות",1,"pantry"],["שוקולד בייטס",1,"snack"],
   ["פומלה",1,"veg"],["תפוח פינק",1,"veg"],["טופו בזיליקום",1,"fridge"],["לחם שיפון",1,"pantry"],
   ["טורטיה תירס",1,"pantry"],["ניקול מגבת",1,"home"],["נתח צמחוני זוגלובק",1,"fridge"],
-  ["פיטנס שוקולד",1,"pantry"]
+  ["פיטנס שוקולד",1,"pantry"],
+  /* Household basics (added on request) */
+  ["אקונומיקה",2,"home"],["מגבונים",2,"home"],["נייר טואלט",2,"home"],
+  ["נייר סופג",2,"home"],["שקיות אשפה",2,"home"],["סבון כלים",2,"home"],
+  ["נוזל כביסה",2,"home"],["סודה",2,"drink"],["יין אדום",2,"drink"]
 ];
 var CATS = [
   ["all","הכל",null],["staples","קבועים","#1d7a45"],
