@@ -132,6 +132,20 @@
   .stepper .qty.weight{min-width:66px;font-size:15px;white-space:nowrap}
   .empty{padding:26px 16px;text-align:center;color:var(--muted);font-size:15.5px}
   .bought-head{margin-top:20px}
+  .send-muse{
+    width:100%;min-height:54px;margin-top:12px;border-radius:16px;
+    background:var(--green);color:#fff;font-size:16.5px;font-weight:800;
+    display:flex;align-items:center;justify-content:center;gap:9px;
+    box-shadow:var(--shadow);padding:10px 14px;
+  }
+  .send-muse:active{background:var(--green-dark)}
+  .send-muse svg{width:20px;height:20px;stroke:#fff;flex:none}
+  .send-hint{margin:8px 2px 0;text-align:center;font-size:13.5px;color:var(--muted);font-weight:500}
+  #copy-fallback{
+    width:100%;margin-top:10px;border:1.5px solid var(--line);border-radius:14px;
+    background:var(--surface);color:var(--ink);font:inherit;font-size:15px;
+    padding:12px;resize:vertical;
+  }
 
   /* ---------- catalog ---------- */
   .add-custom{
@@ -216,6 +230,12 @@
   <section id="list-section" aria-label="רשימת קניות">
     <h2>ברשימה <span class="sub" id="list-sub"></span></h2>
     <div class="list-card" id="active-list"></div>
+    <button class="send-muse" id="send-muse" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4Z"/></svg>
+      <span id="send-muse-label">העבר למיוז</span>
+    </button>
+    <p class="send-hint" id="send-hint" hidden>הרשימה הועתקה — הדביקי אותה בצ׳אט עם מיוז</p>
+    <textarea id="copy-fallback" rows="8" readonly hidden aria-label="הרשימה להעתקה ידנית"></textarea>
     <div id="bought-wrap" hidden>
       <h2 class="bought-head">נקנה <span class="spacer"></span>
         <button class="clear-bought" id="clear-bought">נקה</button></h2>
@@ -291,6 +311,7 @@ function fmtQty(name, qty){
 
 /* ---------- state ---------- */
 var items = new Map(); /* name -> {qty, bought} */
+var copiedSig = "";
 var activeCat = "all";
 var query = "";
 var interacted = false;
@@ -478,6 +499,13 @@ function renderList(){
   $("list-sub").textContent = active.length ? active.length + " מוצרים" : "";
   $("tab-count").textContent = active.length;
 
+  var sig = active.map(function(n){ return n + ":" + items.get(n).qty; }).join("|");
+  $("send-muse").hidden = active.length === 0;
+  var copied = sig !== "" && sig === copiedSig;
+  $("send-muse-label").textContent = copied ? "הועתק ✓" : "העבר למיוז";
+  $("send-hint").hidden = !copied;
+  if(!copied) $("copy-fallback").hidden = true;
+
   var view = document.body.getAttribute("data-view");
   $("bottom-btn").innerHTML = view === "catalog"
     ? 'לרשימה <span class="count">' + active.length + "</span>"
@@ -556,6 +584,40 @@ document.addEventListener("click", function(e){
   if(dec){ changeQty(dec.getAttribute("data-dec"), -1); return; }
 });
 $("clear-bought").addEventListener("click", clearBought);
+
+/* ---------- hand the list to Muse ---------- */
+function museMessage(){
+  var active = sortNames(activeItems());
+  var lines = active.map(function(name){
+    var it = items.get(name);
+    return "- " + name + " × " + fmtQty(name, it.qty);
+  });
+  return "מיוז, תמלא את הרשימה הזאת בשופרסל וויקטורי:\n" + lines.join("\n") +
+    "\nלפני תשלום תראה לי סיכום ומחיר סופי.";
+}
+$("send-muse").addEventListener("click", function(){
+  var active = sortNames(activeItems());
+  if(!active.length) return;
+  interacted = true;
+  var msg = museMessage();
+  var sig = active.map(function(n){ return n + ":" + items.get(n).qty; }).join("|");
+  function done(){ copiedSig = sig; renderList(); }
+  function fallback(){
+    var ta = $("copy-fallback");
+    ta.value = msg;
+    ta.hidden = false;
+    ta.focus(); ta.select();
+    try{
+      if(document.execCommand("copy")){ done(); return; }
+    }catch(e){}
+    copiedSig = sig;
+    $("send-muse-label").textContent = "העתיקי מכאן";
+    $("send-hint").hidden = true;
+  }
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(msg).then(done, fallback);
+  } else fallback();
+});
 
 /* ---------- boot + polling for the other phone ---------- */
 render();
