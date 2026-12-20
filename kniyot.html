@@ -129,6 +129,7 @@
   @media (prefers-color-scheme:dark){.stepper button{color:var(--green)}}
   .stepper button:active{background:var(--green-soft)}
   .stepper .qty{min-width:26px;text-align:center;font-size:16px;font-weight:800}
+  .stepper .qty.weight{min-width:66px;font-size:15px;white-space:nowrap}
   .empty{padding:26px 16px;text-align:center;color:var(--muted);font-size:15.5px}
   .bought-head{margin-top:20px}
 
@@ -274,6 +275,20 @@ CATALOG.sort(function(a,b){ return b[1]-a[1] || a[0].localeCompare(b[0],"he"); }
 var CATALOG_NAMES = {};
 CATALOG.forEach(function(p){ CATALOG_NAMES[p[0]] = true; });
 
+/* Loose produce is weighed, not counted. For these, qty is stored as the
+   number of half-kilos (1 = 0.5 ק״ג), so the shared table needs no change.
+   Packaged produce and herb bunches stay as units. */
+var WEIGHT = {};
+["עגבניה","בננה","מלפפון","בצל יבש","לימון","פלפל אדום","גזר","אבוקדו",
+ "תפוח סמיט","פלפל כתום","ג'ינג'ר","בטטה","נקטרינה","פומלה","תפוח פינק"]
+ .forEach(function(n){ WEIGHT[n] = true; });
+function isWeight(name){ return !!WEIGHT[name]; }
+function fmtQty(name, qty){
+  if(!isWeight(name)) return String(qty);
+  var kg = qty * 0.5;
+  return (kg % 1 ? kg.toFixed(1) : String(kg)) + " ק״ג";
+}
+
 /* ---------- state ---------- */
 var items = new Map(); /* name -> {qty, bought} */
 var activeCat = "all";
@@ -408,9 +423,10 @@ function renderGrid(){
     var sel = it && !it.bought;
     return '<button class="card' + (sel ? " selected" : "") + '" data-cat="' + p[2] +
       '" data-name="' + esc(p[0]) + '" aria-pressed="' + !!sel + '" aria-label="' + esc(p[0]) + '">' +
-      '<span class="badge">' + (sel ? it.qty : "") + "</span>" +
+      '<span class="badge">' + (sel ? fmtQty(p[0], it.qty) : "") + "</span>" +
       '<span class="pname">' + esc(p[0]) + "</span>" + freqDots(p[1]) +
-      '<span class="minus" data-minus="' + esc(p[0]) + '" role="button" aria-label="הורד כמות של ' + esc(p[0]) + '">−</span>' +
+      '<span class="minus" data-minus="' + esc(p[0]) + '" role="button" aria-label="' +
+        (isWeight(p[0]) ? "הורד חצי קילו " : "הורד כמות של ") + esc(p[0]) + '">−</span>' +
       "</button>";
   }).join("");
   $("no-results").hidden = list.length > 0;
@@ -436,9 +452,11 @@ function rowHTML(name){
       '<span class="circle">' + (it.bought ? "✓" : "") + "</span></button>" +
     '<span class="name">' + esc(name) + "</span>" +
     '<span class="stepper">' +
-      '<button data-dec="' + esc(name) + '" aria-label="הורד כמות של ' + esc(name) + '">−</button>' +
-      '<span class="qty">' + it.qty + "</span>" +
-      '<button data-inc="' + esc(name) + '" aria-label="הוסף כמות של ' + esc(name) + '">+</button>' +
+      '<button data-dec="' + esc(name) + '" aria-label="' +
+        (isWeight(name) ? "הורד חצי קילו " : "הורד כמות של ") + esc(name) + '">−</button>' +
+      '<span class="qty' + (isWeight(name) ? " weight" : "") + '">' + fmtQty(name, it.qty) + "</span>" +
+      '<button data-inc="' + esc(name) + '" aria-label="' +
+        (isWeight(name) ? "הוסף חצי קילו " : "הוסף כמות של ") + esc(name) + '">+</button>' +
     "</span></div>";
 }
 function sortNames(names){
