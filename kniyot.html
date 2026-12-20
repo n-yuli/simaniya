@@ -15,7 +15,7 @@
     --line:#dde5dc; --green:#1d7a45; --green-dark:#145c33; --green-soft:#e2f2e6;
     --tomato:#d94f30; --shadow:0 1px 3px rgba(23,33,26,.08),0 6px 18px rgba(23,33,26,.05);
     --veg:#e8f3e2; --fridge:#e3eff6; --pantry:#f6eeda; --frozen:#e6eef8;
-    --snack:#f9e8dd; --drink:#eee7f5; --home:#ececea;
+    --snack:#f9e8dd; --drink:#eee7f5; --home:#ececea; --thumb:rgba(255,255,255,.6);
   }
   @media (prefers-color-scheme: dark){
     :root{
@@ -23,7 +23,7 @@
       --line:#2b352d; --green:#3cb46c; --green-dark:#2c9957; --green-soft:#1e3527;
       --tomato:#f0714f; --shadow:0 1px 3px rgba(0,0,0,.4);
       --veg:#22331f; --fridge:#1e2c36; --pantry:#352c1c; --frozen:#202b3a;
-      --snack:#38271d; --drink:#2c2438; --home:#2a2d2a;
+      --snack:#38271d; --drink:#2c2438; --home:#2a2d2a; --thumb:rgba(255,255,255,.09);
     }
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -136,7 +136,6 @@
     flex:1;min-width:0;height:46px;border:1.5px solid var(--green);border-radius:12px;
     background:var(--surface);padding:0 13px;font-size:16px;outline:none;
   }
-  .edit-controls input::placeholder{color:var(--muted)}
   .edit-save{height:46px;padding:0 18px;border-radius:12px;background:var(--green);color:#fff;font-size:15.5px;font-weight:800;flex:none}
   .edit-cancel{width:46px;height:46px;border-radius:12px;background:var(--bg);color:var(--muted);font-size:17px;flex:none}
   .stepper{display:flex;align-items:center;gap:2px;flex:none}
@@ -177,23 +176,25 @@
   @media (min-width:820px){.grid{grid-template-columns:repeat(4,1fr)}}
   @media (min-width:1020px){.grid{grid-template-columns:repeat(5,1fr)}}
   .card{
-    position:relative;min-height:68px;border-radius:15px;padding:10px 10px 8px;
-    text-align:start;display:flex;flex-direction:column;justify-content:center;gap:3px;
+    position:relative;min-height:106px;border-radius:15px;padding:12px 8px 10px;
+    text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
     border:1.5px solid transparent;transition:transform .08s,background .15s;
     width:100%;
   }
   .card:active{transform:scale(.96)}
-  .card .pname{font-size:15.5px;font-weight:700;line-height:1.25}
-  .card .size{font-size:12px;font-weight:600;color:var(--muted);line-height:1.2}
+  .card .thumb{
+    width:48px;height:48px;border-radius:50%;background:var(--thumb);
+    display:grid;place-items:center;font-size:27px;line-height:1;flex:none;
+  }
+  .card.selected .thumb{background:rgba(255,255,255,.22)}
+  .card .pname{font-size:15px;font-weight:700;line-height:1.25}
+  .card .size{font-size:12px;font-weight:600;color:var(--muted);line-height:1.2;margin-top:-3px}
   .card.selected .size{color:rgba(255,255,255,.75)}
-  .card .freq{font-size:11.5px;font-weight:600;color:var(--muted);display:flex;gap:2.5px;align-items:center}
-  .card .freq i{width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.55;display:block}
   .card[data-cat="veg"]{background:var(--veg)} .card[data-cat="fridge"]{background:var(--fridge)}
   .card[data-cat="pantry"]{background:var(--pantry)} .card[data-cat="frozen"]{background:var(--frozen)}
   .card[data-cat="snack"]{background:var(--snack)} .card[data-cat="drink"]{background:var(--drink)}
   .card[data-cat="home"]{background:var(--home)}
   .card.selected{background:var(--green);color:#fff;border-color:var(--green-dark)}
-  .card.selected .freq{color:rgba(255,255,255,.75)}
   .card .badge{
     position:absolute;top:-7px;inset-inline-end:-5px;min-width:27px;height:27px;padding:0 7px;
     border-radius:999px;background:var(--tomato);color:#fff;font-size:14px;font-weight:800;
@@ -206,7 +207,6 @@
     display:none;place-items:center;z-index:2;
   }
   .card.selected .minus{display:grid}
-  .card.selected{padding-inline-end:46px}
   .no-results{padding:22px 10px;text-align:center;color:var(--muted);font-size:15.5px}
 
   /* ---------- bottom bar (mobile) ---------- */
@@ -339,6 +339,30 @@ function fmtQty(name, qty){
 var USUAL_SIZE = {
   "חומוס אחלה": "750 גרם"
 };
+
+/* Thumbnail per product, for scanning the grid at a glance. */
+var THUMBS = {
+  "עגבניה":"🍅","בננה":"🍌","מלפפון":"🥒","חסה לבבות קיסר":"🥬","בצל יבש":"🧅",
+  "טופו טבעי":"🧈","עגבניות שרי לובלו":"🍅","משקה שיבולת שועל":"🥛","לימון":"🍋",
+  "כוסברה":"🌿","חומוס אחלה":"🥣","פיתות ביס":"🫓","מעדן גו סויה":"🍮","פלפל אדום":"🌶️",
+  "אורז בסמטי":"🍚","גזר":"🥕","תפוצ'יפס מקסיקני":"🌮","אבוקדו":"🥑","גולדסטאר":"🍺",
+  "טחון רידיפיין":"🧆","פטרוזיליה":"🍃","ביסלי גריל":"🥨","מנגו מוקפא":"🥭",
+  "ביסלי פיצה":"🍕","תפוח סמיט":"🍏","תפוצ'יפס קראנצ'":"🍟","תפוצ'יפס טבעי":"🥔",
+  "דוריטוס":"🔺","פלפל כתום":"🫑","שניצל דק צמחי":"🥙","ג'ינג'ר":"🫚",
+  "גרגירי חומוס":"🫘","בטטה":"🍠","שמיר":"🌾","נקטרינה":"🍑","קורונה":"🍻",
+  "בצל ירוק":"🌱","שיבולת שועל":"🌾","פולי קפה":"🫘","אלפרו בריסטה":"☕",
+  "שקדי מרק":"🍲","חמאת בוטנים":"🫙","אננס מוקפא":"🍍","יין לבן":"🥂","קרם קוקוס":"🥥",
+  "קמיל אל סבון":"🧼","מלוואח":"🥞","קורנישונים":"🥒","קטשופ אסם":"🥫","קוסקוס אסם":"🍚",
+  "רוטב עגבניות יכין":"🍝","עדשים אדומות":"🫘","עדשים שחורות":"🫘","תורמוס יכין":"🫘",
+  "שמן זית ויקטורי":"🫒","ריבת בצל אוליביה":"🫙","פסטו אוליביה":"🌿","שמן קנולה":"🫗",
+  "גרעיני חמניה":"🌻","אטריות להקפצה":"🍜","עגבניות חתוכות":"🥫","בוטנים אמריקאים":"🥜",
+  "מעדן ביו סויה וניל":"🍨","ממרח מאמא קיו":"🧀","במבה נוגט":"🥜","רוטב בזיליקום ברילה":"🍝",
+  "עדשים ירוקות":"🫘","שוקולד בייטס":"🍬","פומלה":"🍊","תפוח פינק":"🍎","טופו בזיליקום":"🌿",
+  "לחם שיפון":"🍞","טורטיה תירס":"🌯","ניקול מגבת":"🧻","נתח צמחוני זוגלובק":"🍖",
+  "פיטנס שוקולד":"🍫","אקונומיקה":"🧴","מגבונים":"🫧","נייר טואלט":"🚽","נייר סופג":"🧻",
+  "שקיות אשפה":"🗑️","סבון כלים":"🧽","נוזל כביסה":"🧺","סודה":"🥤","יין אדום":"🍷"
+};
+var CAT_THUMB = { veg:"🥬", fridge:"🧊", pantry:"🫙", frozen:"❄️", snack:"🍿", drink:"🥤", home:"🧴" };
 
 /* ---------- state ---------- */
 var items = new Map(); /* name -> {qty, bought} */
@@ -485,13 +509,6 @@ function sigOf(names){
 }
 
 /* ---------- rendering ---------- */
-function freqDots(freq){
-  var n = freq >= 12 ? 4 : freq >= 9 ? 3 : freq >= 6 ? 2 : freq >= 3 ? 1 : 0;
-  if(!n) return "";
-  var dots = "";
-  for(var i=0;i<n;i++) dots += "<i></i>";
-  return '<span class="freq" aria-hidden="true">' + dots + "</span>";
-}
 function visibleProducts(){
   var q = norm(query);
   return CATALOG.filter(function(p){
@@ -509,9 +526,9 @@ function renderGrid(){
     return '<button class="card' + (sel ? " selected" : "") + '" data-cat="' + p[2] +
       '" data-name="' + esc(p[0]) + '" aria-pressed="' + !!sel + '" aria-label="' + esc(p[0]) + '">' +
       '<span class="badge">' + (sel ? fmtQty(p[0], it.qty) : "") + "</span>" +
+      '<span class="thumb" aria-hidden="true">' + (THUMBS[p[0]] || CAT_THUMB[p[2]] || "🛒") + "</span>" +
       '<span class="pname">' + esc(p[0]) + "</span>" +
       (USUAL_SIZE[p[0]] ? '<span class="size">' + esc(USUAL_SIZE[p[0]]) + "</span>" : "") +
-      freqDots(p[1]) +
       '<span class="minus" data-minus="' + esc(p[0]) + '" role="button" aria-label="' +
         (isWeight(p[0]) ? "הורד חצי קילו " : "הורד כמות של ") + esc(p[0]) + '">−</span>' +
       "</button>";
@@ -538,7 +555,7 @@ function rowHTML(name){
       '<div class="edit-name">' + esc(name) + "</div>" +
       '<div class="edit-controls">' +
         '<input id="note-input" type="text" value="' + esc(draftNote) +
-          '" placeholder="הערה — למשל בקבוקים קטנים" autocomplete="off" enterkeyhint="done" aria-label="הערה ל' + esc(name) + '">' +
+          '" autocomplete="off" enterkeyhint="done" aria-label="הערה ל' + esc(name) + '">' +
         '<button class="edit-save" data-save-note="' + esc(name) + '">שמור</button>' +
         '<button class="edit-cancel" data-cancel-note aria-label="ביטול">✕</button>' +
       "</div></div></div>";
@@ -681,7 +698,7 @@ document.addEventListener("click", function(e){
 });
 $("clear-bought").addEventListener("click", clearBought);
 
-/* ---------- per-item notes (e.g. סודה — בקבוקים קטנים) ---------- */
+/* ---------- per-item notes ---------- */
 function commitNote(name){
   var it = items.get(name);
   editingName = null;
