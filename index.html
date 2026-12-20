@@ -164,16 +164,17 @@ nav.bottom .row{max-width:640px;margin:0 auto;display:grid;grid-template-columns
 nav.bottom a{color:var(--muted);text-decoration:none;text-align:center;padding:11px 4px 9px;font-size:13px;font-weight:700;min-height:48px}
 nav.bottom a b{display:block;font-size:19px;line-height:1.1}
 /* sheet */
-.overlay{position:fixed;inset:0;background:rgba(10,6,16,.72);z-index:60;display:none;align-items:flex-end;justify-content:center}
+.overlay{position:fixed;inset:0;background:rgba(10,6,16,.72);z-index:60;display:none;align-items:flex-end;justify-content:center;cursor:pointer}
 .overlay.open{display:flex}
-.sheet{background:var(--bg2);border:1px solid var(--line);border-bottom:0;border-radius:24px 24px 0 0;width:min(560px,100%);max-height:88vh;overflow:auto;padding:22px 22px calc(22px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
-.sheet .top{display:flex;gap:18px}
+.sheet{position:relative;cursor:auto;background:var(--bg2);border:1px solid var(--line);border-bottom:0;border-radius:24px 24px 0 0;width:min(560px,100%);max-height:88vh;overflow:auto;padding:22px 22px calc(22px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+.sheet-close{position:absolute;top:14px;inset-inline-end:14px;width:36px;height:36px;min-height:36px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--muted);font-size:15px;line-height:1;display:flex;align-items:center;justify-content:center;padding:0;z-index:2}
+.sheet-close:hover,.sheet-close:active{color:var(--ink);border-color:rgba(245,239,230,.35)}
+.sheet .top{display:flex;gap:18px;padding-inline-end:44px}
 .sheet img,.sheet .tile{width:118px;flex:none}
 .sheet h3{margin:2px 0 4px;font-size:28px;line-height:1.2}
 .sheet .author{color:var(--muted);margin:0 0 10px}
 .sheet .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:20px}
 .sheet .actions .full{grid-column:1/-1}
-.close{position:absolute}
 .toast{position:fixed;bottom:calc(96px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));inset-inline:0;display:none;justify-content:center;z-index:70;pointer-events:none}
 .toast span{background:var(--amber);color:#2a1a05;font-weight:800;padding:11px 22px;border-radius:999px;box-shadow:0 12px 30px rgba(0,0,0,.45)}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
@@ -550,7 +551,8 @@ function openBook(i){
     return '<button class="chip" type="button" data-dnf="'+x+'" aria-pressed="'+(b.dnf===x)+'">'+x+'</button>';
    }).join("")+'</div>';
  }
- sheet.innerHTML='<div class="top">'+coverHTML(b)+'<div><h3>'+esc(b.t)+'</h3><p class="author">'+esc(b.a||"")+'</p>'+
+ sheet.innerHTML='<button class="sheet-close" type="button" data-close="1" aria-label="סגירה">✕</button>'+
+  '<div class="top">'+coverHTML(b)+'<div><h3>'+esc(b.t)+'</h3><p class="author">'+esc(b.a||"")+'</p>'+
   '<span class="tag">'+statusLine(b)+'</span></div></div>'+
   revHTML(b)+
   '<p class="small" style="margin-top:18px">תגיות:</p>'+
@@ -585,11 +587,12 @@ function openBook(i){
    pushChange(b);
   });
  });
- sheet.querySelector("[data-close]").addEventListener("click",closeSheet);
+ sheet.querySelectorAll("[data-close]").forEach(function(btn){btn.addEventListener("click",closeSheet);});
  overlay.classList.add("open");
 }
 function closeSheet(){overlay.classList.remove("open");openIdx=null;}
-overlay.addEventListener("click",function(e){if(e.target===overlay)closeSheet();});
+/* tapping anywhere outside the sheet (the dimmed area above it) closes it */
+overlay.addEventListener("click",function(e){if(!sheet.contains(e.target))closeSheet();});
 document.addEventListener("keydown",function(e){if(e.key==="Escape")closeSheet();});
 function toast(msg){
  var t=document.getElementById("toast");
