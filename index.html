@@ -439,9 +439,9 @@ var REVIEWS = {
  0:{gr:"4.16",grn:"~93 אלף",gru:"https://www.goodreads.com/book/show/59836844",pages:344,praise:"חם ומצחיק: זרים ברכבת שהופכים למשפחה.",crit:"יש מי שמוצא את זה קיטשי ולא לגמרי אמין."},
  97:{gr:"4.30",grn:"~33 אלף",gru:"https://www.goodreads.com/book/show/228988092",ev:"4.4",evn:"371",evu:"https://www.e-vrit.co.il/product/39388/%D7%A9%D7%A4%D7%AA-%D7%94%D7%A4%D7%A8%D7%97%D7%99%D7%9D",pages:325,praise:"שני צירי זמן ושפת הפרחים; הציר של שנות הארבעים חי במיוחד.",crit:"הגיבורה בהווה שטוחה יותר, והתעלומה נפתרת מהר מדי."}
 };
-var MOODS = ["וואו","יפה","מצחיק","בכיתי","לא יכולתי להפסיק","רוצה המשך","נחמד","סתמי","ארוך מדי","מטומטם","בזבוז זמן"];
-var MOOD_EMOJI = {"וואו":"🤯","יפה":"🌸","מצחיק":"😂","בכיתי":"😭","לא יכולתי להפסיק":"🔥","רוצה המשך":"🙏","נחמד":"☕","סתמי":"😐","ארוך מדי":"🐌","מטומטם":"🤪","בזבוז זמן":"🙄"};
-var MOOD_COLORS = {"וואו":"#f2b04e","יפה":"#ef6fb0","מצחיק":"#3ec6b8","בכיתי":"#6fb7ef","לא יכולתי להפסיק":"#ff5d8f","רוצה המשך":"#7fc96b","נחמד":"#8fd0c2","סתמי":"#a89bc0","ארוך מדי":"#d9a05e","מטומטם":"#9b7ff0","בזבוז זמן":"#ff7a59"};
+var MOODS = ["וואו","יפה","מצחיק","בכיתי","לא יכולתי להפסיק","רוצה המשך","נחמד","סתמי","צפוי","ארוך מדי","מטומטם","בזבוז זמן"];
+var MOOD_EMOJI = {"וואו":"🤯","יפה":"🌸","מצחיק":"😂","בכיתי":"😭","לא יכולתי להפסיק":"🔥","רוצה המשך":"🙏","נחמד":"☕","סתמי":"😐","צפוי":"🔮","ארוך מדי":"🐌","מטומטם":"🤪","בזבוז זמן":"🙄"};
+var MOOD_COLORS = {"וואו":"#f2b04e","יפה":"#ef6fb0","מצחיק":"#3ec6b8","בכיתי":"#6fb7ef","לא יכולתי להפסיק":"#ff5d8f","רוצה המשך":"#7fc96b","נחמד":"#8fd0c2","סתמי":"#a89bc0","צפוי":"#b8c4ce","ארוך מדי":"#d9a05e","מטומטם":"#9b7ff0","בזבוז זמן":"#ff7a59"};
 var TILE_COLORS = ["#5b3a6e","#7a3b4f","#2e5e5a","#6e4a2f","#3c4a7a","#71563a","#4f6e3a"];
 var changes = [];
 var currentTab = "2026";
@@ -555,10 +555,10 @@ function openBook(i){
   revHTML(b)+
   '<p class="small" style="margin-top:18px">תגיות:</p>'+
   '<div class="chips">'+moodChips+'</div>'+dnfBlock+
-  '<p class="small" style="margin-top:18px">מצב:</p>'+
+  '<p class="small" style="margin-top:18px">שינוי מצב:</p>'+
   '<div class="actions">'+
   '<button class="btn" type="button" data-set="now">📖 התחלתי לקרוא</button>'+
-  '<button class="btn" type="button" data-set="done" style="background:var(--green)">✓ סיימתי</button>'+
+  '<button class="btn" type="button" data-set="done" style="background:var(--green)">✓ סיימתי'+(b.s==="קראתי"&&b.y?' ב־'+b.y:'')+'</button>'+
   '<button class="btn ghost" type="button" data-set="dnf">התחלתי ולא סיימתי</button>'+
   '<button class="btn ghost" type="button" data-set="unread">לא קראתי</button>'+
   '<button class="btn ghost full" type="button" data-close="1">סגירה</button></div>';
@@ -570,8 +570,12 @@ function openBook(i){
    var m=btn.getAttribute("data-mood"), k=b.m.indexOf(m);
    if(k>-1) b.m.splice(k,1); else b.m.push(m);
    btn.setAttribute("aria-pressed", k===-1);
+   /* tagging only: never touches b.s / b.y, and creates no status update to send */
    syncMood(b);
-   pushChange(b); renderGrid(); renderMoodStats();
+   var pending=false;
+   changes.forEach(function(c){ if(c.i===b.i){ c.line=changeLine(b); pending=true; } });
+   if(pending) showChanges();
+   renderGrid(); renderMoodStats();
   });
  });
  sheet.querySelectorAll("[data-dnf]").forEach(function(btn){
@@ -600,18 +604,21 @@ function changeLine(b){
  if(b.dnf) parts.push("נטשתי כי: "+b.dnf);
  return parts.join(" | ");
 }
+function showChanges(){
+ document.getElementById("updateBox").style.display=changes.length?"block":"none";
+ document.getElementById("updateText").value="עדכון קריאה:\n"+changes.map(function(c){return c.line;}).join("\n");
+}
 function pushChange(b){
  changes=changes.filter(function(c){return c.i!==b.i;});
  changes.push({i:b.i,line:changeLine(b)});
- document.getElementById("updateBox").style.display="block";
- document.getElementById("updateText").value="עדכון קריאה:\n"+changes.map(function(c){return c.line;}).join("\n");
+ showChanges();
 }
 function setStatus(b,kind){
- var year="2026";
- if(kind==="now"){b.s="קוראת עכשיו";b.y=year;}
- if(kind==="done"){b.s="קראתי";b.y=year;}
- if(kind==="dnf"){b.s="התחלתי ולא סיימתי";b.y=year;}
- if(kind==="unread"){b.s="לא קראתי";b.y="";}
+ var target={now:"קוראת עכשיו",done:"קראתי",dnf:"התחלתי ולא סיימתי",unread:"לא קראתי"}[kind];
+ /* re-confirming the same status (e.g. tapping סיימתי after tagging) keeps the original year */
+ var year=(b.s===target&&b.y)?b.y:"2026";
+ b.s=target;
+ b.y=(kind==="unread")?"":year;
  pushChange(b);
  counts(); renderTabs(); renderGrid(); closeSheet();
  toast("סומן ✓");
