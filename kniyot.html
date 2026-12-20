@@ -121,6 +121,7 @@
   .row.bought .check .circle{background:var(--green);border-color:var(--green)}
   .row .name{flex:1;font-size:16.5px;font-weight:600;padding:8px 2px;min-width:0}
   .row.bought .name{color:var(--muted);text-decoration:line-through;font-weight:500}
+  .row .size{font-size:13px;font-weight:500;color:var(--muted);white-space:nowrap}
   .stepper{display:flex;align-items:center;gap:2px;flex:none}
   .stepper button{
     width:38px;height:38px;border-radius:11px;background:var(--bg);
@@ -166,6 +167,8 @@
   }
   .card:active{transform:scale(.96)}
   .card .pname{font-size:15.5px;font-weight:700;line-height:1.25}
+  .card .size{font-size:12px;font-weight:600;color:var(--muted);line-height:1.2}
+  .card.selected .size{color:rgba(255,255,255,.75)}
   .card .freq{font-size:11.5px;font-weight:600;color:var(--muted);display:flex;gap:2.5px;align-items:center}
   .card .freq i{width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.55;display:block}
   .card[data-cat="veg"]{background:var(--veg)} .card[data-cat="fridge"]{background:var(--fridge)}
@@ -314,6 +317,12 @@ function fmtQty(name, qty){
   return (kg % 1 ? kg.toFixed(1) : String(kg)) + " ק״ג";
 }
 
+/* Packaged items sold in several sizes: the size they usually buy.
+   Shown next to the name and spelled out in the message to Muse. */
+var USUAL_SIZE = {
+  "חומוס אחלה": "750 גרם"
+};
+
 /* ---------- state ---------- */
 var items = new Map(); /* name -> {qty, bought} */
 var copiedSig = "";
@@ -450,7 +459,9 @@ function renderGrid(){
     return '<button class="card' + (sel ? " selected" : "") + '" data-cat="' + p[2] +
       '" data-name="' + esc(p[0]) + '" aria-pressed="' + !!sel + '" aria-label="' + esc(p[0]) + '">' +
       '<span class="badge">' + (sel ? fmtQty(p[0], it.qty) : "") + "</span>" +
-      '<span class="pname">' + esc(p[0]) + "</span>" + freqDots(p[1]) +
+      '<span class="pname">' + esc(p[0]) + "</span>" +
+      (USUAL_SIZE[p[0]] ? '<span class="size">' + esc(USUAL_SIZE[p[0]]) + "</span>" : "") +
+      freqDots(p[1]) +
       '<span class="minus" data-minus="' + esc(p[0]) + '" role="button" aria-label="' +
         (isWeight(p[0]) ? "הורד חצי קילו " : "הורד כמות של ") + esc(p[0]) + '">−</span>' +
       "</button>";
@@ -476,7 +487,9 @@ function rowHTML(name){
     '<button class="check" data-check="' + esc(name) + '" aria-label="' +
       (it.bought ? "החזר לרשימה: " : "סמן כנקנה: ") + esc(name) + '">' +
       '<span class="circle">' + (it.bought ? "✓" : "") + "</span></button>" +
-    '<span class="name">' + esc(name) + "</span>" +
+    '<span class="name">' + esc(name) +
+      (USUAL_SIZE[name] ? ' <span class="size">' + esc(USUAL_SIZE[name]) + "</span>" : "") +
+    "</span>" +
     '<span class="stepper">' +
       '<button data-dec="' + esc(name) + '" aria-label="' +
         (isWeight(name) ? "הורד חצי קילו " : "הורד כמות של ") + esc(name) + '">−</button>' +
@@ -595,9 +608,11 @@ function museMessage(){
   var active = sortNames(activeItems());
   var lines = active.map(function(name){
     var it = items.get(name);
-    return "- " + name + " × " + fmtQty(name, it.qty);
+    return "- " + name + (USUAL_SIZE[name] ? " " + USUAL_SIZE[name] : "") +
+      " × " + fmtQty(name, it.qty);
   });
   return "מיוז, תמלא את הרשימה הזאת בשופרסל וויקטורי:\n" + lines.join("\n") +
+    "\nדברים שיש בגדלים שונים — קח את הגודל הרגיל שאנחנו קונים." +
     "\nתוודא תמיד שהמוצרים שאתה מוסיף לעגלה טבעוניים." +
     "\nלפני תשלום תראה לי סיכום ומחיר סופי.";
 }
