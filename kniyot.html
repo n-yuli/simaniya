@@ -122,6 +122,23 @@
   .row .name{flex:1;font-size:16.5px;font-weight:600;padding:8px 2px;min-width:0}
   .row.bought .name{color:var(--muted);text-decoration:line-through;font-weight:500}
   .row .size{font-size:13px;font-weight:500;color:var(--muted);white-space:nowrap}
+  .row .note{display:block;font-size:13.5px;font-weight:500;color:var(--green-dark);margin-top:1px}
+  @media (prefers-color-scheme:dark){.row .note{color:var(--green)}}
+  .row.bought .note{color:var(--muted)}
+  .note-btn{width:38px;height:44px;flex:none;border-radius:11px;display:grid;place-items:center;color:var(--muted)}
+  .note-btn svg{width:18px;height:18px;stroke:currentColor}
+  .note-btn:active{background:var(--bg)}
+  .row.editing{padding:10px 12px}
+  .edit-wrap{flex:1;min-width:0}
+  .edit-name{font-size:16.5px;font-weight:700;margin-bottom:8px}
+  .edit-controls{display:flex;gap:7px}
+  .edit-controls input{
+    flex:1;min-width:0;height:46px;border:1.5px solid var(--green);border-radius:12px;
+    background:var(--surface);padding:0 13px;font-size:16px;outline:none;
+  }
+  .edit-controls input::placeholder{color:var(--muted)}
+  .edit-save{height:46px;padding:0 18px;border-radius:12px;background:var(--green);color:#fff;font-size:15.5px;font-weight:800;flex:none}
+  .edit-cancel{width:46px;height:46px;border-radius:12px;background:var(--bg);color:var(--muted);font-size:17px;flex:none}
   .stepper{display:flex;align-items:center;gap:2px;flex:none}
   .stepper button{
     width:38px;height:38px;border-radius:11px;background:var(--bg);
@@ -326,6 +343,8 @@ var USUAL_SIZE = {
 /* ---------- state ---------- */
 var items = new Map(); /* name -> {qty, bought} */
 var copiedSig = "";
+var editingName = null; /* item whose note is being edited */
+var draftNote = "";
 var activeCat = "all";
 var query = "";
 var interacted = false;
@@ -337,6 +356,7 @@ function norm(s){ return s.replace(/['’`]/g,"").replace(/\s+/g," ").trim(); }
 /* ---------- Supabase sync (shared list) ---------- */
 var SB_URL = "https://gnpizxeixkbysrnmiles.supabase.co/rest/v1/shopping_list";
 var SB_KEY = "sb_publishable_YgsqfN3t4qU44YNqk4j9oQ_I3LPZNyT";
+var hasNoteColumn = null; /* null = not probed yet; notes sync once the column exists */
 function sbFetch(path, opts){
   opts = opts || {};
   opts.headers = Object.assign({
@@ -371,7 +391,9 @@ function runSync(){
   var req = it
     ? sbFetch("", { method:"POST",
         headers:{ "Prefer":"resolution=merge-duplicates,return=minimal" },
-        body: JSON.stringify({ item:name, qty:it.qty, bought:it.bought }) })
+        body: JSON.stringify(hasNoteColumn
+          ? { item:name, qty:it.qty, bought:it.bought, note:it.note || null }
+          : { item:name, qty:it.qty, bought:it.bought }) })
     : sbFetch("?item=eq." + encodeURIComponent(name), { method:"DELETE",
         headers:{ "Prefer":"return=minimal" } });
   req.then(function(){ setSync("ok"); })
@@ -380,24 +402,46 @@ function runSync(){
 }
 
 var firstLoad = true;
+function applyRows(rows){
+  if(syncRunning || syncQueue.size) return;
+  var localNotes = {};
+  items.forEach(function(it,name){ if(it.note) localNotes[name] = it.note; });
+  items = new Map();
+  rows.forEach(function(row){
+    items.set(row.item, {
+      qty: Math.max(1, row.qty|0 || 1),
+      bought: !!row.bought,
+      note: hasNoteColumn ? (row.note || "") : (localNotes[row.item] || "")
+    });
+  });
+  setSync("ok");
+  if(editingName && !items.has(editingName)) editingName = null;
+  if(editingName) renderGrid(); else render();
+  if(firstLoad){
+    firstLoad = false;
+    if(!interacted && activeItems().length > 0) setView("list");
+  }
+}
 function loadFromServer(){
   if(syncRunning || syncQueue.size) return Promise.resolve();
-  return sbFetch("?select=item,qty,bought", { method:"GET" })
+  var cols = hasNoteColumn === false ? "item,qty,bought" : "item,qty,bought,note";
+  return sbFetch("?select=" + cols, { method:"GET" })
     .then(function(r){ return r.json(); })
     .then(function(rows){
-      if(syncRunning || syncQueue.size) return;
-      items = new Map();
-      rows.forEach(function(row){
-        items.set(row.item, { qty: Math.max(1, row.qty|0 || 1), bought: !!row.bought });
-      });
-      setSync("ok");
-      render();
-      if(firstLoad){
-        firstLoad = false;
-        if(!interacted && activeItems().length > 0) setView("list");
-      }
+      if(hasNoteColumn === null) hasNoteColumn = true;
+      applyRows(rows);
     })
-    .catch(function(){ setSync("bad"); firstLoad = false; });
+    .catch(function(err){
+      if(hasNoteColumn !== false && /^HTTP 400/.test(err.message)){
+        /* note column missing: notes stay on this phone until it is added */
+        hasNoteColumn = false;
+        return sbFetch("?select=item,qty,bought", { method:"GET" })
+          .then(function(r){ return r.json(); })
+          .then(applyRows)
+          .catch(function(){ setSync("bad"); firstLoad = false; });
+      }
+      setSync("bad"); firstLoad = false;
+    });
 }
 
 /* ---------- mutations ---------- */
@@ -432,6 +476,12 @@ function activeItems(){
   var out = [];
   items.forEach(function(it,name){ if(!it.bought) out.push(name); });
   return out;
+}
+function sigOf(names){
+  return names.map(function(n){
+    var it = items.get(n);
+    return n + ":" + it.qty + ":" + (it.note || "");
+  }).join("|");
 }
 
 /* ---------- rendering ---------- */
@@ -483,13 +533,27 @@ function renderGrid(){
 }
 function rowHTML(name){
   var it = items.get(name);
+  if(editingName === name){
+    return '<div class="row editing"><div class="edit-wrap">' +
+      '<div class="edit-name">' + esc(name) + "</div>" +
+      '<div class="edit-controls">' +
+        '<input id="note-input" type="text" value="' + esc(draftNote) +
+          '" placeholder="הערה — למשל בקבוקים קטנים" autocomplete="off" enterkeyhint="done" aria-label="הערה ל' + esc(name) + '">' +
+        '<button class="edit-save" data-save-note="' + esc(name) + '">שמור</button>' +
+        '<button class="edit-cancel" data-cancel-note aria-label="ביטול">✕</button>' +
+      "</div></div></div>";
+  }
   return '<div class="row' + (it.bought ? " bought" : "") + '">' +
     '<button class="check" data-check="' + esc(name) + '" aria-label="' +
       (it.bought ? "החזר לרשימה: " : "סמן כנקנה: ") + esc(name) + '">' +
       '<span class="circle">' + (it.bought ? "✓" : "") + "</span></button>" +
     '<span class="name">' + esc(name) +
       (USUAL_SIZE[name] ? ' <span class="size">' + esc(USUAL_SIZE[name]) + "</span>" : "") +
+      (it.note ? '<span class="note">' + esc(it.note) + "</span>" : "") +
     "</span>" +
+    '<button class="note-btn" data-edit-note="' + esc(name) + '" aria-label="' +
+      (it.note ? "ערוך הערה ל" : "הוסף הערה ל") + esc(name) + '">' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></button>' +
     '<span class="stepper">' +
       '<button data-dec="' + esc(name) + '" aria-label="' +
         (isWeight(name) ? "הורד חצי קילו " : "הורד כמות של ") + esc(name) + '">−</button>' +
@@ -506,6 +570,7 @@ function sortNames(names){
   });
 }
 function renderList(){
+  if(editingName && !items.has(editingName)) editingName = null;
   var active = [], bought = [];
   items.forEach(function(it,name){ (it.bought ? bought : active).push(name); });
   sortNames(active); sortNames(bought);
@@ -517,7 +582,7 @@ function renderList(){
   $("list-sub").textContent = active.length ? active.length + " מוצרים" : "";
   $("tab-count").textContent = active.length;
 
-  var sig = active.map(function(n){ return n + ":" + items.get(n).qty; }).join("|");
+  var sig = sigOf(active);
   $("send-muse").hidden = active.length === 0;
   var copied = sig !== "" && sig === copiedSig;
   $("send-muse-label").textContent = copied ? "הועתק ✓" : "העבר למיוז";
@@ -592,6 +657,19 @@ $("add-custom").addEventListener("click", function(){
 document.addEventListener("click", function(e){
   var minus = e.target.closest("[data-minus]");
   if(minus){ e.stopPropagation(); changeQty(minus.getAttribute("data-minus"), -1); return; }
+  var editNote = e.target.closest("[data-edit-note]");
+  if(editNote){
+    interacted = true;
+    editingName = editNote.getAttribute("data-edit-note");
+    draftNote = (items.get(editingName) || {}).note || "";
+    renderList();
+    var input = $("note-input");
+    if(input){ input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
+    return;
+  }
+  var saveNote = e.target.closest("[data-save-note]");
+  if(saveNote){ commitNote(saveNote.getAttribute("data-save-note")); return; }
+  if(e.target.closest("[data-cancel-note]")){ editingName = null; renderList(); return; }
   var card = e.target.closest(".card");
   if(card){ addOne(card.getAttribute("data-name")); return; }
   var check = e.target.closest("[data-check]");
@@ -603,12 +681,33 @@ document.addEventListener("click", function(e){
 });
 $("clear-bought").addEventListener("click", clearBought);
 
+/* ---------- per-item notes (e.g. סודה — בקבוקים קטנים) ---------- */
+function commitNote(name){
+  var it = items.get(name);
+  editingName = null;
+  if(it){
+    interacted = true;
+    it.note = draftNote.trim();
+    scheduleSync(name);
+  }
+  render();
+}
+document.addEventListener("input", function(e){
+  if(e.target.id === "note-input") draftNote = e.target.value;
+});
+document.addEventListener("keydown", function(e){
+  if(e.target.id !== "note-input" || !editingName) return;
+  if(e.key === "Enter"){ e.preventDefault(); commitNote(editingName); }
+  else if(e.key === "Escape"){ editingName = null; renderList(); }
+});
+
 /* ---------- hand the list to Muse ---------- */
 function museMessage(){
   var active = sortNames(activeItems());
   var lines = active.map(function(name){
     var it = items.get(name);
     return "- " + name + (USUAL_SIZE[name] ? " " + USUAL_SIZE[name] : "") +
+      (it.note ? " (" + it.note + ")" : "") +
       " × " + fmtQty(name, it.qty);
   });
   return "מיוז, תמלא את הרשימה הזאת בשופרסל וויקטורי:\n" + lines.join("\n") +
@@ -621,7 +720,7 @@ $("send-muse").addEventListener("click", function(){
   if(!active.length) return;
   interacted = true;
   var msg = museMessage();
-  var sig = active.map(function(n){ return n + ":" + items.get(n).qty; }).join("|");
+  var sig = sigOf(active);
   function done(){ copiedSig = sig; renderList(); }
   function fallback(){
     var ta = $("copy-fallback");
