@@ -33,7 +33,7 @@
     font-family:"Heebo",system-ui,-apple-system,"Segoe UI",sans-serif;
     padding-bottom:calc(76px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
   }
-  button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:36px}
+  button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:36px;touch-action:manipulation}
   input{font:inherit;color:inherit}
 
   /* ---------- sticky controls ---------- */
@@ -176,7 +176,7 @@
   @media (min-width:820px){.grid{grid-template-columns:repeat(4,1fr)}}
   @media (min-width:1020px){.grid{grid-template-columns:repeat(5,1fr)}}
   .card{
-    position:relative;min-height:106px;border-radius:15px;padding:12px 8px 10px;
+    position:relative;min-height:118px;border-radius:15px;padding:12px 8px 24px;
     text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
     border:1.5px solid transparent;transition:transform .08s,background .15s;
     width:100%;
@@ -201,12 +201,15 @@
     display:none;align-items:center;justify-content:center;box-shadow:var(--shadow);z-index:2;
   }
   .card.selected .badge{display:inline-flex}
-  .card .minus{
-    position:absolute;bottom:5px;inset-inline-end:5px;width:36px;height:36px;border-radius:10px;
-    background:rgba(255,255,255,.22);color:#fff;font-size:19px;font-weight:800;
-    display:none;place-items:center;z-index:2;
+  .card .plus,.card .minus{
+    position:absolute;bottom:5px;width:36px;height:36px;border-radius:10px;
+    background:var(--thumb);color:var(--ink);font-size:19px;font-weight:800;
+    display:grid;place-items:center;z-index:2;
   }
-  .card.selected .minus{display:grid}
+  .card .plus{inset-inline-start:5px}
+  .card .minus{inset-inline-end:5px}
+  .card.selected .plus,.card.selected .minus{background:rgba(255,255,255,.22);color:#fff}
+  .card:not(.selected) .minus{opacity:.4}
   .no-results{padding:22px 10px;text-align:center;color:var(--muted);font-size:15.5px}
 
   /* ---------- bottom bar (mobile) ---------- */
@@ -264,7 +267,7 @@
   </section>
 
   <section id="catalog-section" aria-label="קטלוג מוצרים">
-    <h2 id="catalog-title">הקבועים שלכם <span class="sub">לחיצה מוסיפה, עוד לחיצה מוסיפה כמות</span></h2>
+    <h2 id="catalog-title">הקבועים שלכם <span class="sub">לחיצה מוסיפה, לחיצה כפולה מורידה</span></h2>
     <button class="add-custom" id="add-custom" hidden></button>
     <div class="grid" id="grid"></div>
     <div class="no-results" id="no-results" hidden>אין כזה בקטלוג</div>
@@ -343,24 +346,24 @@ var USUAL_SIZE = {
 /* Thumbnail per product, for scanning the grid at a glance. */
 var THUMBS = {
   "עגבניה":"🍅","בננה":"🍌","מלפפון":"🥒","חסה לבבות קיסר":"🥬","בצל יבש":"🧅",
-  "טופו טבעי":"🧈","עגבניות שרי לובלו":"🍅","משקה שיבולת שועל":"🥛","לימון":"🍋",
+  "טופו טבעי":"⬜","עגבניות שרי לובלו":"🍅","משקה שיבולת שועל":"🥛","לימון":"🍋",
   "כוסברה":"🌿","חומוס אחלה":"🥣","פיתות ביס":"🫓","מעדן גו סויה":"🍮","פלפל אדום":"🌶️",
-  "אורז בסמטי":"🍚","גזר":"🥕","תפוצ'יפס מקסיקני":"🌮","אבוקדו":"🥑","גולדסטאר":"🍺",
-  "טחון רידיפיין":"🧆","פטרוזיליה":"🍃","ביסלי גריל":"🥨","מנגו מוקפא":"🥭",
-  "ביסלי פיצה":"🍕","תפוח סמיט":"🍏","תפוצ'יפס קראנצ'":"🍟","תפוצ'יפס טבעי":"🥔",
-  "דוריטוס":"🔺","פלפל כתום":"🫑","שניצל דק צמחי":"🥙","ג'ינג'ר":"🫚",
-  "גרגירי חומוס":"🫘","בטטה":"🍠","שמיר":"🌾","נקטרינה":"🍑","קורונה":"🍻",
-  "בצל ירוק":"🌱","שיבולת שועל":"🌾","פולי קפה":"🫘","אלפרו בריסטה":"☕",
+  "אורז בסמטי":"🍚","גזר":"🥕","תפוצ'יפס מקסיקני":"🍟","אבוקדו":"🥑","גולדסטאר":"🍺",
+  "טחון רידיפיין":"🍔","פטרוזיליה":"🍃","ביסלי גריל":"🥨","מנגו מוקפא":"🥭",
+  "ביסלי פיצה":"🥨","תפוח סמיט":"🍏","תפוצ'יפס קראנצ'":"🍟","תפוצ'יפס טבעי":"🍟",
+  "דוריטוס":"🔺","פלפל כתום":"🫑","שניצל דק צמחי":"🧆","ג'ינג'ר":"🫚",
+  "גרגירי חומוס":"🫘","בטטה":"🍠","שמיר":"🌿","נקטרינה":"🍑","קורונה":"🍺",
+  "בצל ירוק":"🌱","שיבולת שועל":"🌾","פולי קפה":"☕","אלפרו בריסטה":"🥛",
   "שקדי מרק":"🍲","חמאת בוטנים":"🫙","אננס מוקפא":"🍍","יין לבן":"🥂","קרם קוקוס":"🥥",
-  "קמיל אל סבון":"🧼","מלוואח":"🥞","קורנישונים":"🥒","קטשופ אסם":"🥫","קוסקוס אסם":"🍚",
-  "רוטב עגבניות יכין":"🍝","עדשים אדומות":"🫘","עדשים שחורות":"🫘","תורמוס יכין":"🫘",
-  "שמן זית ויקטורי":"🫒","ריבת בצל אוליביה":"🫙","פסטו אוליביה":"🌿","שמן קנולה":"🫗",
+  "קמיל אל סבון":"🧴","מלוואח":"🫓","קורנישונים":"🥒","קטשופ אסם":"🍅","קוסקוס אסם":"🍚",
+  "רוטב עגבניות יכין":"🫙","עדשים אדומות":"🫘","עדשים שחורות":"🫘","תורמוס יכין":"🫘",
+  "שמן זית ויקטורי":"🫒","ריבת בצל אוליביה":"🫙","פסטו אוליביה":"🫙","שמן קנולה":"🫗",
   "גרעיני חמניה":"🌻","אטריות להקפצה":"🍜","עגבניות חתוכות":"🥫","בוטנים אמריקאים":"🥜",
-  "מעדן ביו סויה וניל":"🍨","ממרח מאמא קיו":"🧀","במבה נוגט":"🥜","רוטב בזיליקום ברילה":"🍝",
-  "עדשים ירוקות":"🫘","שוקולד בייטס":"🍬","פומלה":"🍊","תפוח פינק":"🍎","טופו בזיליקום":"🌿",
-  "לחם שיפון":"🍞","טורטיה תירס":"🌯","ניקול מגבת":"🧻","נתח צמחוני זוגלובק":"🍖",
-  "פיטנס שוקולד":"🍫","אקונומיקה":"🧴","מגבונים":"🫧","נייר טואלט":"🚽","נייר סופג":"🧻",
-  "שקיות אשפה":"🗑️","סבון כלים":"🧽","נוזל כביסה":"🧺","סודה":"🥤","יין אדום":"🍷"
+  "מעדן ביו סויה וניל":"🍮","ממרח מאמא קיו":"🫙","במבה נוגט":"🥜","רוטב בזיליקום ברילה":"🫙",
+  "עדשים ירוקות":"🫘","שוקולד בייטס":"🍫","פומלה":"🍊","תפוח פינק":"🍎","טופו בזיליקום":"🟩",
+  "לחם שיפון":"🍞","טורטיה תירס":"🫓","ניקול מגבת":"🗞️","נתח צמחוני זוגלובק":"🥘",
+  "פיטנס שוקולד":"🥣","אקונומיקה":"🧴","מגבונים":"🧽","נייר טואלט":"🧻","נייר סופג":"📄",
+  "שקיות אשפה":"🗑️","סבון כלים":"🧴","נוזל כביסה":"🧺","סודה":"🥤","יין אדום":"🍷"
 };
 var CAT_THUMB = { veg:"🥬", fridge:"🧊", pantry:"🫙", frozen:"❄️", snack:"🍿", drink:"🥤", home:"🧴" };
 
@@ -372,6 +375,7 @@ var draftNote = "";
 var activeCat = "all";
 var query = "";
 var interacted = false;
+var tapTimer = null, tapName = null; /* pending single tap, for double-tap detection */
 
 var $ = function(id){ return document.getElementById(id); };
 function esc(s){ return s.replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
@@ -529,6 +533,8 @@ function renderGrid(){
       '<span class="thumb" aria-hidden="true">' + (THUMBS[p[0]] || CAT_THUMB[p[2]] || "🛒") + "</span>" +
       '<span class="pname">' + esc(p[0]) + "</span>" +
       (USUAL_SIZE[p[0]] ? '<span class="size">' + esc(USUAL_SIZE[p[0]]) + "</span>" : "") +
+      '<span class="plus" data-plus="' + esc(p[0]) + '" role="button" aria-label="' +
+        (isWeight(p[0]) ? "הוסף חצי קילו " : "הוסף כמות של ") + esc(p[0]) + '">+</span>' +
       '<span class="minus" data-minus="' + esc(p[0]) + '" role="button" aria-label="' +
         (isWeight(p[0]) ? "הורד חצי קילו " : "הורד כמות של ") + esc(p[0]) + '">−</span>' +
       "</button>";
@@ -546,7 +552,7 @@ function renderGrid(){
   var titles = { all:"הקבועים שלכם", staples:"הקבועים שלכם" };
   var cat = CATS.filter(function(c){ return c[0] === activeCat; })[0];
   $("catalog-title").innerHTML = esc(titles[activeCat] || cat[1]) +
-    ' <span class="sub">לחיצה מוסיפה, עוד לחיצה מוסיפה כמות</span>';
+    ' <span class="sub">לחיצה מוסיפה, לחיצה כפולה מורידה</span>';
 }
 function rowHTML(name){
   var it = items.get(name);
@@ -674,6 +680,8 @@ $("add-custom").addEventListener("click", function(){
 document.addEventListener("click", function(e){
   var minus = e.target.closest("[data-minus]");
   if(minus){ e.stopPropagation(); changeQty(minus.getAttribute("data-minus"), -1); return; }
+  var plus = e.target.closest("[data-plus]");
+  if(plus){ e.stopPropagation(); addOne(plus.getAttribute("data-plus")); return; }
   var editNote = e.target.closest("[data-edit-note]");
   if(editNote){
     interacted = true;
@@ -688,7 +696,19 @@ document.addEventListener("click", function(e){
   if(saveNote){ commitNote(saveNote.getAttribute("data-save-note")); return; }
   if(e.target.closest("[data-cancel-note]")){ editingName = null; renderList(); return; }
   var card = e.target.closest(".card");
-  if(card){ addOne(card.getAttribute("data-name")); return; }
+  if(card){
+    var name = card.getAttribute("data-name");
+    if(tapTimer && tapName === name){
+      /* second tap in the window: cancel the pending add, subtract instead */
+      clearTimeout(tapTimer); tapTimer = null; tapName = null;
+      changeQty(name, -1);
+    } else {
+      if(tapTimer){ clearTimeout(tapTimer); addOne(tapName); }
+      tapName = name;
+      tapTimer = setTimeout(function(){ tapTimer = null; tapName = null; addOne(name); }, 320);
+    }
+    return;
+  }
   var check = e.target.closest("[data-check]");
   if(check){ toggleBought(check.getAttribute("data-check")); return; }
   var inc = e.target.closest("[data-inc]");
